@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { mergeIntoDeck } from "./slideIds";
 import { SlideData } from "./types";
@@ -46,5 +46,59 @@ describe("mergeIntoDeck", () => {
       [q(2, "c"), q(2, "d"), q("x", "e")]
     );
     expect(new Set(merged.map((s) => s.id)).size).toBe(merged.length);
+  });
+});
+
+describe("duplicate index parity", () => {
+  it("retains all original questions per id without indexing new additions", () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(100);
+    try {
+      const deck = [q(1, "first"), q("1", "second")];
+      const additions = [q(1, "second"), q("1", "third"), q(1, "third")];
+      expect(mergeIntoDeck(deck, additions)).toEqual([
+        ...deck, q(100, "third"), q(101, "third"),
+      ]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("matches the original scan across seeded mixed-id imports", () => {
+    let seed = 3821;
+    const rand = (max: number) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return (seed >>> 16) % max;
+    };
+    const slides = () => Array.from({ length: rand(25) }, () => {
+      const id = rand(16);
+      const s = q(rand(2) ? id : String(id), `fixture-${rand(5)}`);
+      if (rand(3) === 0) delete s.question;
+      return s;
+    });
+    const clock = vi.spyOn(Date, "now").mockReturnValue(100);
+    try {
+      for (let trial = 0; trial < 150; trial++) {
+        const deck = slides();
+        const additions = slides();
+        const taken = new Set(deck.map(s => String(s.id)));
+        const expected = [...deck];
+        for (const slide of additions) {
+          let id: SlideData["id"] | undefined = slide.id;
+          if (id !== undefined && taken.has(String(id))) {
+            if (deck.some(s => String(s.id) === String(id) && s.question === slide.question)) continue;
+            id = undefined;
+          }
+          if (id === undefined) {
+            id = 100;
+            while (taken.has(String(id))) id++;
+          }
+          taken.add(String(id));
+          expected.push({ ...slide, id });
+        }
+        expect(JSON.stringify(mergeIntoDeck(deck, additions))).toBe(JSON.stringify(expected));
+      }
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
