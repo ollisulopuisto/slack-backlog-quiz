@@ -12,6 +12,7 @@ import {
   revealAnswer,
   scoreOpenEndedPlayer,
   startReviewPhase,
+  verifyPlayerToken,
 } from "./store";
 import { SlideData } from "./types";
 
@@ -229,5 +230,32 @@ describe("scoring on the 1 point = 1 right answer scale", () => {
       scoreOpenEndedPlayer(`s${i}`, id, 0.25);
     }
     expect(getRoomState().players[id].score).toBe(2);
+  });
+});
+
+describe("verifyPlayerToken", () => {
+  beforeEach(() => {
+    resetGame();
+  });
+
+  it("accepts only the token issued to that player", () => {
+    const a = joinPlayer("Aino");
+    const b = joinPlayer("Bertta");
+    expect(verifyPlayerToken(a.playerId!, a.token!)).toBe(true);
+    // Player ids are visible to everyone in the room state, so knowing an
+    // id (or holding another player's token) must not authenticate as them.
+    expect(verifyPlayerToken(a.playerId!, b.token!)).toBe(false);
+    expect(verifyPlayerToken(a.playerId!, "wrong")).toBe(false);
+    expect(verifyPlayerToken(a.playerId!, undefined)).toBe(false);
+    expect(verifyPlayerToken(a.playerId!, null)).toBe(false);
+    expect(verifyPlayerToken("player_nope", a.token!)).toBe(false);
+  });
+
+  it("rejects the old token after a takeover reissues it", () => {
+    const first = joinPlayer("Aino");
+    const takeover = joinPlayer("Aino", undefined, true);
+    expect(takeover.token).not.toBe(first.token);
+    expect(verifyPlayerToken(first.playerId!, first.token!)).toBe(false);
+    expect(verifyPlayerToken(first.playerId!, takeover.token!)).toBe(true);
   });
 });
