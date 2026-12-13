@@ -38,7 +38,12 @@ export default function BetMarketPicker({
       const res = await fetch("/api/bet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId, marketId, pick }),
+        body: JSON.stringify({
+          playerId,
+          token: localStorage.getItem("backlog_player_token") || undefined,
+          marketId,
+          pick,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {

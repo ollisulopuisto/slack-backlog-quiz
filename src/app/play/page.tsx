@@ -189,6 +189,7 @@ export default function MobilePlayPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           playerId,
+          token: localStorage.getItem("backlog_player_token") || undefined,
           slideId: currentSlide.id,
           answer: answerPayload,
         }),

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import {
   generateSecret,
   getStateFilePath,
@@ -109,6 +110,24 @@ function getPlayerTokens(): Record<string, string> {
     globalRoomStore.playerTokens = {};
   }
   return globalRoomStore.playerTokens;
+}
+
+/**
+ * Player ids are visible to everyone in the room state, so an id alone must
+ * never authenticate a player action (submit/bet). Only the token issued at
+ * join — reissued on takeover, which invalidates the previous device — does.
+ */
+export function verifyPlayerToken(
+  playerId: string,
+  token: string | null | undefined
+): boolean {
+  if (!token) return false;
+  const expected = getPlayerTokens()[playerId];
+  if (!expected) return false;
+  const bufA = Buffer.from(token);
+  const bufB = Buffer.from(expected);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 /**
