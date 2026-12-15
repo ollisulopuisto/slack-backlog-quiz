@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { withBetMarketSlides } from "./deckBuilder";
+import { quoteCardBoundaries, withBetMarketSlides } from "./deckBuilder";
 import { SlideData } from "./types";
 
 function deck(questionCount: number): SlideData[] {
@@ -96,4 +96,32 @@ describe("withBetMarketSlides", () => {
       0, 5, 10, 15,
     ]);
   });
+});
+
+it("preserves quote spacing and earlier-boundary tie breaks", () => {
+  expect(quoteCardBoundaries(10, 2, [0, 10])).toEqual([2, 5]);
+  expect(quoteCardBoundaries(10, 99, [0, 10])).toEqual([2, 5, 7]);
+
+  function reference(count: number, quotes: number, fixed: number[]) {
+    const placed: number[] = [];
+    const used = [...fixed];
+    while (placed.length < quotes) {
+      const candidates = Array.from({ length: count - 1 }, (_, i) => i + 1)
+        .map((boundary) => ({ boundary, gap: Math.min(...used.map((stop) => Math.abs(stop - boundary))) }))
+        .filter(({ gap }) => gap > 1)
+        .sort((a, b) => b.gap - a.gap || a.boundary - b.boundary);
+      if (!candidates.length) break;
+      used.push(candidates[0].boundary);
+      placed.push(candidates[0].boundary);
+    }
+    return placed.sort((a, b) => a - b);
+  }
+
+  for (let count = 2; count <= 45; count++) {
+    for (const fixed of [[0, count], [count, 1, 1, 0], [0, Math.floor(count / 2), count]]) {
+      for (const quotes of [1, 3, 6, 45]) {
+        expect(quoteCardBoundaries(count, quotes, fixed)).toEqual(reference(count, quotes, fixed));
+      }
+    }
+  }
 });

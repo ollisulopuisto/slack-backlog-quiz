@@ -128,21 +128,29 @@ export function quoteCardBoundaries(
 ): number[] {
   if (questionCount <= 0 || quoteCount <= 0 || taken.length === 0) return [];
 
-  const used = [...taken];
   const out: number[] = [];
+  const nearest: number[] = [];
 
   while (out.length < quoteCount) {
     let best = -1;
     let bestGap = 1;
+    const previous = out[out.length - 1];
     for (let boundary = 1; boundary < questionCount; boundary++) {
-      const gap = Math.min(...used.map((t) => Math.abs(t - boundary)));
+      // Only the most recently placed card can shrink the cached distance.
+      let gap = nearest[boundary];
+      if (previous === undefined) {
+        gap = Infinity;
+        for (const stop of taken) gap = Math.min(gap, Math.abs(stop - boundary));
+      } else {
+        gap = Math.min(gap, Math.abs(previous - boundary));
+      }
+      nearest[boundary] = gap;
       if (gap > bestGap) {
         bestGap = gap;
         best = boundary;
       }
     }
     if (best < 0) break;
-    used.push(best);
     out.push(best);
   }
 
