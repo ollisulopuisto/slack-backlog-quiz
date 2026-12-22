@@ -28,15 +28,23 @@ export function mergeIntoDeck(
 ): SlideData[] {
   const taken = new Set(existing.map((s) => String(s.id)));
   const out = [...existing];
+  let originals: Map<string, Set<SlideData["question"]>> | undefined;
 
   for (const slide of additions) {
     // Already in the deck: adding it twice is never what the host meant.
     if (slide.id !== undefined && taken.has(String(slide.id))) {
-      const same = existing.find(
-        (s) =>
-          String(s.id) === String(slide.id) && s.question === slide.question
-      );
-      if (same) continue;
+      if (!originals) {
+        // Index the original deck only. Slides added during this call were
+        // never eligible for the duplicate check.
+        originals = new Map();
+        for (const entry of existing) {
+          const key = String(entry.id);
+          const questions = originals.get(key);
+          if (questions) questions.add(entry.question);
+          else originals.set(key, new Set([entry.question]));
+        }
+      }
+      if (originals.get(String(slide.id))?.has(slide.question)) continue;
 
       const id = freshId(taken);
       taken.add(String(id));
